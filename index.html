@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>جدول المباريات المباشر — عدن</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --live: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.15rem; }
+    .meta { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+    button {
+      background: var(--accent);
+      color: #052e16;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .grid { display: grid; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.75rem;
+      background: #334155;
+      color: var(--text);
+    }
+    .badge.live { background: var(--live); color: #fff; }
+    .teams {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 8px 0;
+    }
+    .time {
+      background: #0f172a;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #38bdf8;
+    }
+    .details {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .stream-btn {
+      display: inline-block;
+      margin-top: 12px;
+      text-decoration: none;
+      background: #2563eb;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 32px 12px;
+      background: var(--card);
+      border-radius: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>جدول المباريات المباشر</h1>
+      <div class="meta" id="updatedAt">جاري التحميل...</div>
+    </div>
+    <button id="refreshBtn" type="button">تحديث</button>
+  </header>
+
+  <main class="grid" id="matchesContainer"></main>
+
+  <script>
+    const DATA_URL = "https://script.google.com/macros/s/AKfycbxSc1hcugU9PfTbrOPtF8DZN2DA_lBJ3faYasEwZxMknCDxPjrPqTDtxYLmnQDb0-h6/exec";
+
+    const container = document.getElementById("matchesContainer");
+    const updatedAtEl = document.getElementById("updatedAt");
+    const refreshBtn = document.getElementById("refreshBtn");
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderMatches(data) {
+      const matches = Array.isArray(data.matches) ? data.matches : [];
+      const stamp = data.updated_at
+        ? new Date(data.updated_at).toLocaleString("ar-YE", { timeZone: "Asia/Aden" })
+        : "غير معروف";
+      updatedAtEl.textContent = `آخر تحديث (عدن): ${stamp}`;
+
+      if (!matches.length) {
+        container.innerHTML = `<div class="empty">لا توجد مباريات مضافة حالياً في الجدول.</div>`;
+        return;
+      }
+
+      container.innerHTML = matches.map(m => {
+        const status = String(m.status || "قريباً").trim();
+        const isLive = status.includes("مباشر") || status.toLowerCase() === "live";
+        const streamUrl = String(m.stream_url || "").trim();
+        const hasLink = /^https?:\/\//i.test(streamUrl);
+
+        return `
+          <article class="card">
+            <div class="top">
+              <span>${escapeHtml(m.league || "بطولة")}</span>
+              <span class="badge ${isLive ? "live" : ""}">${escapeHtml(status)}</span>
+            </div>
+            <div class="teams">
+              <span>${escapeHtml(m.home_team_ar || "")}</span>
+              <span class="time">${escapeHtml(m.kickoff_aden || "--:--")}</span>
+              <span>${escapeHtml(m.away_team_ar || "")}</span>
+            </div>
+            <div class="details">
+              <span>القناة: ${escapeHtml(m.channel || "غير محدد")}</span>
+              <span>المعلّق: ${escapeHtml(m.commentator || "غير مؤكد")}</span>
+            </div>
+            ${hasLink ? `<a class="stream-btn" href="${escapeHtml(streamUrl)}" target="_blank" rel="noopener noreferrer">مشاهدة البث</a>` : ""}
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadMatches() {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "جاري...";
+      try {
+        const res = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("فشل الاتصال بالخادم");
+        const data = await res.json();
+        renderMatches(data);
+      } catch (err) {
+        container.innerHTML = `<div class="empty">تعذر جلب المباريات الآن. تأكد من نشر Apps Script بصلاحية Anyone.</div>`;
+        updatedAtEl.textContent = "خطأ في التحديث";
+      } finally {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "تحديث";
+      }
+    }
+
+    refreshBtn.addEventListener("click", loadMatches);
+    loadMatches();
+  </script>
+</body>
+</html>
